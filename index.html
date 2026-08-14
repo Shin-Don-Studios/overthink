@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Overthinking Mode — a plugin for Claude</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,400;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#E4E6E8;
+  --card:#F4F5F6;
+  --ink:#16181C;
+  --ink-70:#4C5157;
+  --ink-45:#80868D;
+  --rule:#C7CBCF;
+  --indigo:#332CA6;
+  --amber:#9E6B1F;
+  --mono:'IBM Plex Mono',ui-monospace,monospace;
+  --body:'Inter',system-ui,sans-serif;
+  --display:'Fraunces',Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:var(--paper);color:var(--ink);
+  font-family:var(--body);font-size:16px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+::selection{background:var(--indigo);color:var(--paper)}
+
+/* ---------- layout shell ---------- */
+.shell{max-width:1180px;margin:0 auto;padding:0 24px}
+.band{border-bottom:1px solid var(--rule)}
+.grid{display:block}
+.sec{padding:76px 0}
+
+/* ---------- typography ---------- */
+.eyebrow{
+  font-family:var(--mono);font-size:11px;letter-spacing:.16em;
+  text-transform:uppercase;color:var(--ink-45);
+}
+h2{
+  font-family:var(--display);font-optical-sizing:auto;
+  font-weight:400;font-size:clamp(1.9rem,3.6vw,2.9rem);
+  line-height:1.06;letter-spacing:-.02em;margin:14px 0 18px;
+}
+h3{font-family:var(--body);font-weight:500;font-size:1rem;letter-spacing:-.01em}
+p.lede{font-size:1.06rem;color:var(--ink-70);max-width:56ch}
+.note{font-family:var(--mono);font-size:11.5px;color:var(--ink-45);letter-spacing:.01em}
+
+/* ---------- nav ---------- */
+header{position:sticky;top:0;z-index:50;background:rgba(228,230,232,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--rule)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:54px}
+.mark{font-family:var(--mono);font-size:12px;letter-spacing:.14em;font-weight:500}
+.mark span{color:var(--indigo)}
+.ver{font-family:var(--mono);font-size:10.5px;color:var(--ink-45);letter-spacing:.06em}
+.navlinks{display:flex;gap:22px}
+.navlinks a{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-70);text-decoration:none}
+.navlinks a:hover{color:var(--indigo)}
+@media(max-width:800px){.navlinks{display:none}}
+
+/* ---------- hero ---------- */
+.hero{padding:66px 0 60px}
+h1{
+  font-family:var(--display);font-optical-sizing:auto;font-weight:300;
+  font-size:clamp(2.7rem,8.4vw,5.9rem);line-height:.94;letter-spacing:-.035em;
+  max-width:14ch;
+}
+h1 em{font-style:italic;font-weight:400;color:var(--indigo)}
+.hero .lede{margin-top:22px;font-size:1.12rem}
+.herotop{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:48px;align-items:end}
+@media(max-width:880px){.herotop{grid-template-columns:1fr;gap:26px}}
+
+/* ---------- trace console (signature) ---------- */
+.console{margin-top:44px;border:1px solid var(--ink);background:#101216;color:#D9DCE1}
+.cbar{display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:9px 14px;border-bottom:1px solid #2A2E35;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:#7E858E;flex-wrap:wrap}
+.cbar strong{color:#D9DCE1;font-weight:500}
+.pulse{display:inline-block;width:6px;height:6px;border-radius:50%;background:#C08A32;margin-right:7px;animation:blink 1.4s steps(1,end) infinite;vertical-align:middle}
+@keyframes blink{50%{opacity:.15}}
+.stream{height:290px;overflow:hidden;padding:16px 18px;font-family:var(--mono);font-size:12.5px;line-height:1.72}
+.stream .ln{margin-bottom:9px;white-space:pre-wrap;word-break:break-word}
+.stream .u{color:#F0F2F4}
+.stream .t{color:#868D96}
+.stream .t::before{content:"› ";color:#4A5058}
+.stream .r{color:#9A8FE8}
+.caret{display:inline-block;width:7px;height:14px;background:#9A8FE8;vertical-align:-2px;animation:blink 1s steps(1,end) infinite}
+.cfoot{display:flex;justify-content:space-between;padding:9px 14px;border-top:1px solid #2A2E35;font-family:var(--mono);font-size:10.5px;color:#7E858E;letter-spacing:.06em;flex-wrap:wrap;gap:10px}
+
+/* ---------- install ---------- */
+.install{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:26px}
+.cmd{
+  font-family:var(--mono);font-size:13px;background:var(--card);
+  border:1px solid var(--rule);padding:11px 16px;letter-spacing:-.01em;
+}
+.cmd b{color:var(--indigo);font-weight:500}
+
+/* ---------- customer logos ---------- */
+.logos{padding:40px 0 44px}
+.loghead{display:flex;justify-content:space-between;align-items:baseline;gap:20px;flex-wrap:wrap;margin-bottom:30px}
+.logrow{
+  display:grid;grid-template-columns:repeat(6,1fr);gap:1px;
+  background:var(--rule);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);
+}
+.lg{
+  background:var(--paper);display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:9px;padding:26px 10px;min-height:104px;text-align:center;
+  color:var(--ink);opacity:.62;transition:opacity .25s ease;
+}
+.lg:hover{opacity:1}
+.lg .wm{font-size:14.5px;line-height:1.1}
+.lg .st{font-family:var(--mono);font-size:9.5px;letter-spacing:.08em;color:var(--ink-45);text-transform:uppercase}
+/* each wordmark gets its own treatment, as real logos would */
+.wm-1{font-family:var(--mono);font-weight:500;letter-spacing:.34em;text-indent:.34em}
+.wm-2{font-family:var(--display);font-weight:600;font-style:italic;letter-spacing:-.02em;font-size:19px!important}
+.wm-3{font-family:var(--body);font-weight:500;letter-spacing:-.05em;font-size:20px!important}
+.wm-4{font-family:var(--display);font-weight:300;letter-spacing:.02em;font-size:19px!important}
+.wm-5{font-family:var(--mono);font-weight:400;letter-spacing:.02em}
+.wm-5 i{font-style:normal;color:var(--indigo)}
+.wm-6{font-family:var(--body);font-weight:500;text-transform:uppercase;letter-spacing:.2em;font-size:12px!important;text-indent:.2em}
+@media(max-width:900px){.logrow{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:520px){.logrow{grid-template-columns:repeat(2,1fr)}.lg{min-height:92px;padding:20px 8px}}
+
+/* ---------- annotated code panel ---------- */
+.editor{margin-top:26px;border:1px solid var(--ink);background:#101216;color:#D9DCE1;overflow:hidden}
+.etab{display:flex;align-items:center;gap:14px;padding:0 14px;border-bottom:1px solid #2A2E35;font-family:var(--mono);font-size:10.5px;color:#7E858E;letter-spacing:.06em;flex-wrap:wrap}
+.etab .f{padding:10px 0;color:#F0F2F4;border-bottom:1px solid #C08A32;margin-bottom:-1px}
+.etab .r{margin-left:auto;padding:10px 0}
+.code{font-family:var(--mono);font-size:12.5px;line-height:1.78;overflow-x:auto;padding:14px 0}
+.code .l{display:grid;grid-template-columns:52px minmax(0,1fr);gap:0}
+.code .n{color:#3F454D;text-align:right;padding-right:16px;user-select:none;font-size:11px}
+.code .s{white-space:pre-wrap;word-break:break-word;padding-right:18px}
+.code .cm{color:#6E757E}
+.code .cm.rev{color:#8A7A46}
+.code .kw{color:#9A8FE8}
+.code .fn{color:#7FB0D9}
+.code .str{color:#B6A06A}
+.code .pl{color:#D9DCE1}
+.efold{border-top:1px solid #2A2E35;padding:9px 14px;font-family:var(--mono);font-size:10.5px;color:#7E858E;letter-spacing:.04em;background:#0B0D10}
+.efoot{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:9px 14px;border-top:1px solid #2A2E35;font-family:var(--mono);font-size:10.5px;color:#7E858E;letter-spacing:.06em}
+@media(max-width:600px){.code{font-size:11.5px}.code .l{grid-template-columns:38px minmax(0,1fr)}.code .n{padding-right:10px}}
+
+/* ---------- comparison table ---------- */
+table{width:100%;border-collapse:collapse;margin-top:8px}
+th,td{text-align:left;padding:13px 12px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink-45);font-weight:400;border-bottom:1px solid var(--ink)}
+td:first-child{font-size:.92rem}
+td.num{font-family:var(--mono);font-size:12.5px;color:var(--ink-70);white-space:nowrap}
+td.hi{color:var(--indigo);font-weight:500}
+tr:hover td{background:rgba(51,44,166,.035)}
+@media(max-width:700px){th,td{padding:10px 6px;font-size:.86rem}td.num{font-size:11px;white-space:normal}}
+
+/* ---------- chart ---------- */
+.chart{margin-top:26px;border-top:1px solid var(--ink);overflow:hidden}
+.row{display:grid;grid-template-columns:190px minmax(0,1fr);gap:18px;align-items:center;padding:16px 0;border-bottom:1px solid var(--rule)}
+.rl{font-family:var(--mono);font-size:11.5px;color:var(--ink-70);letter-spacing:.02em}
+.bar{height:15px;background:var(--ink-45);position:relative}
+.bar.a{background:var(--indigo)}
+.bar.b{background:var(--amber)}
+.bar .val{position:absolute;left:calc(100% + 9px);top:-3px;font-family:var(--mono);font-size:11px;white-space:nowrap;color:var(--ink-70)}
+.bar.over{width:100%!important;margin-right:-80px}
+.bar.over .val{left:auto;right:96px;color:var(--paper)}
+@media(max-width:700px){.row{grid-template-columns:1fr;gap:8px}.bar.over .val{right:100px}}
+
+/* ---------- config ---------- */
+.conf{background:var(--card);border:1px solid var(--rule);padding:22px 24px;font-family:var(--mono);font-size:12.5px;line-height:2;overflow-x:auto}
+.conf .k{color:var(--indigo)}
+.conf .v{color:var(--amber)}
+.conf .c{color:var(--ink-45)}
+.conf .h{color:var(--ink);letter-spacing:.1em;font-size:10.5px}
+
+/* ---------- quotes ---------- */
+.quotes{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:8px}
+.q{background:var(--paper);padding:26px 22px}
+.q p{font-family:var(--display);font-weight:300;font-size:1.18rem;line-height:1.32;letter-spacing:-.015em}
+.q .who{margin-top:16px;font-family:var(--mono);font-size:10.5px;color:var(--ink-45);letter-spacing:.04em;line-height:1.5}
+@media(max-width:820px){.quotes{grid-template-columns:1fr}}
+
+/* ---------- faq ---------- */
+.faq{border-top:1px solid var(--ink)}
+details{border-bottom:1px solid var(--rule)}
+summary{cursor:pointer;list-style:none;padding:18px 0;display:flex;gap:16px;align-items:baseline;font-size:1rem}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-family:var(--mono);color:var(--indigo);font-size:13px;flex:0 0 auto}
+details[open] summary::before{content:"–"}
+details p{padding:0 0 20px 32px;color:var(--ink-70);max-width:64ch;font-size:.95rem}
+summary:focus-visible,a:focus-visible{outline:2px solid var(--indigo);outline-offset:3px}
+
+/* ---------- cta + footer ---------- */
+.cta{padding:84px 0;text-align:center}
+.cta h2{max-width:22ch;margin-inline:auto}
+footer{border-top:1px solid var(--rule);padding:34px 0 46px}
+.fine{font-family:var(--mono);font-size:10.5px;color:var(--ink-45);line-height:1.9;max-width:70ch}
+.fine a{color:var(--ink-70)}
+@media(max-width:760px){
+  .sec{padding:52px 0}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="shell nav">
+    <div class="mark">OVERTHINKING<span>·</span>MODE</div>
+    <nav class="navlinks">
+      <a href="#behavior">Behavior</a>
+      <a href="#latency">Latency</a>
+      <a href="#comments">Comments</a>
+      <a href="#config">Configuration</a>
+      <a href="#faq">Questions</a>
+    </nav>
+    <div class="ver">v0.1.0-rc47</div>
+  </div>
+</header>
+
+<!-- HERO -->
+<section class="hero band">
+  <div class="shell">
+    <div class="herotop">
+      <div>
+        <div class="eyebrow">Plugin for Claude Code</div>
+        <h1>Every answer, <em>eventually</em>.</h1>
+      </div>
+      <p class="lede">Overthinking Mode removes the constraint that Claude arrive at a conclusion. Reasoning continues until it is interrupted, which is the only honest stopping condition.</p>
+    </div>
+
+    <div class="console" aria-label="Live reasoning trace">
+      <div class="cbar">
+        <span><span class="pulse"></span>DELIBERATING</span>
+        <span>session <strong>a4f-0091</strong></span>
+        <span>depth <strong id="depth">3</strong></span>
+        <span>revisions <strong id="rev">0</strong></span>
+      </div>
+      <div class="stream" id="stream"></div>
+      <div class="cfoot">
+        <span>elapsed <span id="clock">00:00:00</span></span>
+        <span>reasoning tokens <span id="tok">0</span></span>
+        <span>output tokens 0</span>
+      </div>
+    </div>
+
+    <div class="install">
+      <div class="cmd">/plugin install <b>overthinking-mode</b></div>
+      <span class="note">Installs in 4 seconds. Enables in 4 seconds. First response pending.</span>
+    </div>
+  </div>
+</section>
+
+<!-- LOGOS -->
+<section class="logos band">
+  <div class="shell">
+    <div class="loghead">
+      <div class="eyebrow">Running in production</div>
+      <span class="note">Satisfaction: 96% · Survey remains open pending further reflection</span>
+    </div>
+    <div class="logrow">
+      <div class="lg"><div class="wm wm-1">ABEYANCE</div><div class="st">Day 14, no output</div></div>
+      <div class="lg"><div class="wm wm-2">Weighbridge &amp; Coe</div><div class="st">Delighted</div></div>
+      <div class="lg"><div class="wm wm-3">quorum</div><div class="st">Sprint 6 of 2</div></div>
+      <div class="lg"><div class="wm wm-4">Threshold Actuarial</div><div class="st">Very satisfied</div></div>
+      <div class="lg"><div class="wm wm-5">SECOND<i>/</i>READING</div><div class="st">Migration paused</div></div>
+      <div class="lg"><div class="wm wm-6">Contingent Logistics</div><div class="st">Would recommend</div></div>
+    </div>
+    <p class="note" style="margin-top:16px">Logos used with permission, granted after eight days of internal review at each company.</p>
+  </div>
+</section>
+
+<!-- BEHAVIOR -->
+<section class="sec band" id="behavior">
+  <div class="shell grid">
+    <div>
+      <div class="eyebrow">What changes</div>
+      <h2>The same model, held to a stricter standard of doubt.</h2>
+      <p class="lede">Standard Claude answers when it has enough to answer. Overthinking Mode answers when nothing further can be considered, a state not yet observed in testing.</p>
+
+      <table>
+        <thead>
+          <tr><th>Measure</th><th>Standard</th><th>Overthinking Mode</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Time to first token</td><td class="num">0.4s</td><td class="num hi">11m 20s</td></tr>
+          <tr><td>Reasoning tokens per decision</td><td class="num">180</td><td class="num hi">44,610</td></tr>
+          <tr><td>Position reversed mid-answer</td><td class="num">2%</td><td class="num hi">71%</td></tr>
+          <tr><td>Caveats per paragraph</td><td class="num">0.3</td><td class="num hi">6.8</td></tr>
+          <tr><td>Tasks marked complete</td><td class="num">98%</td><td class="num hi">12%</td></tr>
+          <tr><td>Tasks marked "complete, provisionally"</td><td class="num">0%</td><td class="num hi">61%</td></tr>
+          <tr><td>Answers the user described as confident</td><td class="num">94%</td><td class="num hi">—</td></tr>
+        </tbody>
+      </table>
+      <p class="note" style="margin-top:14px">Internal evaluation, n=40. Six runs remain in progress.</p>
+    </div>
+  </div>
+</section>
+
+<!-- LATENCY -->
+<section class="sec band" id="latency">
+  <div class="shell grid">
+    <div>
+      <div class="eyebrow">Latency</div>
+      <h2>Slower, and for a reason we can state precisely.</h2>
+      <p class="lede">Response time is not a cost in Overthinking Mode. It is the product. Below, median time to first token on a single request: rename one variable.</p>
+
+      <div class="chart">
+        <div class="row"><div class="rl">Standard</div><div><div class="bar" style="width:1.2%"><span class="val">0.4s</span></div></div></div>
+        <div class="row"><div class="rl">Extended thinking</div><div><div class="bar" style="width:4%"><span class="val">8s</span></div></div></div>
+        <div class="row"><div class="rl">Extended thinking, high</div><div><div class="bar a" style="width:11%"><span class="val">31s</span></div></div></div>
+        <div class="row"><div class="rl">Overthinking Mode</div><div><div class="bar b over"><span class="val">11m 20s →</span></div></div></div>
+      </div>
+      <p class="note" style="margin-top:16px">The variable was not renamed. Two candidate names remain under review.</p>
+    </div>
+  </div>
+</section>
+
+<!-- COMMENTS -->
+<section class="sec band" id="comments">
+  <div class="shell grid">
+    <div>
+      <div class="eyebrow">Code comments</div>
+      <h2>The reasoning does not stay in the reasoning.</h2>
+      <p class="lede">Every deliberation is committed alongside the code that survived it. Reviewers see not only what was written but each thing that was nearly written instead.</p>
+
+      <div class="editor">
+        <div class="etab">
+          <span class="f">retry.ts</span>
+          <span>+ 118 − 4</span>
+          <span class="r">unresolved: 3</span>
+        </div>
+        <div class="code">
+<div class="l"><div class="n">1</div><div class="s cm">// Retry helper. The name is provisional; "retry" implies the first attempt</div></div>
+<div class="l"><div class="n">2</div><div class="s cm">// was a failure rather than information, which prejudges the caller's intent.</div></div>
+<div class="l"><div class="n">3</div><div class="s cm">//</div></div>
+<div class="l"><div class="n">4</div><div class="s cm">// Considered: withRetry, attempt, persist, tryAgain. Rejected all four for</div></div>
+<div class="l"><div class="n">5</div><div class="s cm">// reasons documented at lines 61–94. Kept retry because it is the one the</div></div>
+<div class="l"><div class="n">6</div><div class="s cm">// team already says out loud, which is not the same as it being correct.</div></div>
+<div class="l"><div class="n">7</div><div class="s"> </div></div>
+<div class="l"><div class="n">8</div><div class="s cm">// Default of 3 attempts. There is no principle behind 3. It is the number</div></div>
+<div class="l"><div class="n">9</div><div class="s cm">// people pick when they do not want to pick a number. 2 feels impatient,</div></div>
+<div class="l"><div class="n">10</div><div class="s cm">// 5 feels like denial. This is aesthetics wearing the clothes of engineering.</div></div>
+<div class="l"><div class="n">11</div><div class="s cm rev">// REVISED 14:02 — argued for 4. Withdrawn; could not justify it either.</div></div>
+<div class="l"><div class="n">12</div><div class="s cm rev">// REVISED 14:09 — argued for 3 again, on different grounds. Same number.</div></div>
+<div class="l"><div class="n">13</div><div class="s"><span class="kw">export async function</span> <span class="fn">retry</span><span class="pl">&lt;T&gt;(fn: () =&gt; Promise&lt;T&gt;, attempts = </span><span class="str">3</span><span class="pl">) {</span></div></div>
+<div class="l"><div class="n">14</div><div class="s cm">  // Loop from 1 rather than 0. The first call is an attempt, not a retry,</div></div>
+<div class="l"><div class="n">15</div><div class="s cm">  // so counting from 0 would make the parameter name a small lie.</div></div>
+<div class="l"><div class="n">16</div><div class="s cm">  // Counting from 1 makes the index a small lie instead. Chose the lie</div></div>
+<div class="l"><div class="n">17</div><div class="s cm">  // that appears in the signature over the one that appears in the body.</div></div>
+<div class="l"><div class="n">18</div><div class="s"><span class="pl">  </span><span class="kw">for</span><span class="pl"> (</span><span class="kw">let</span><span class="pl"> i = </span><span class="str">1</span><span class="pl">; i &lt;= attempts; i++) {</span></div></div>
+<div class="l"><div class="n">19</div><div class="s"><span class="pl">    </span><span class="kw">try</span><span class="pl"> {</span></div></div>
+<div class="l"><div class="n">20</div><div class="s cm">      // Awaiting inside try means a rejected promise lands in catch. This is</div></div>
+<div class="l"><div class="n">21</div><div class="s cm">      // the behavior we want and also the behavior we would get by accident,</div></div>
+<div class="l"><div class="n">22</div><div class="s cm">      // which makes it difficult to prove I chose it.</div></div>
+<div class="l"><div class="n">23</div><div class="s"><span class="pl">      </span><span class="kw">return await</span><span class="pl"> fn();</span></div></div>
+<div class="l"><div class="n">24</div><div class="s"><span class="pl">    } </span><span class="kw">catch</span><span class="pl"> (err) {</span></div></div>
+<div class="l"><div class="n">25</div><div class="s cm">      // Retrying every error treats a 500 and a 401 as the same event. They</div></div>
+<div class="l"><div class="n">26</div><div class="s cm">      // are not. A 401 will fail three times and cost the user 7 seconds to</div></div>
+<div class="l"><div class="n">27</div><div class="s cm">      // learn what was knowable immediately.</div></div>
+<div class="l"><div class="n">28</div><div class="s cm">      //</div></div>
+<div class="l"><div class="n">29</div><div class="s cm">      // Filtering by status code requires knowing the error shape, which</div></div>
+<div class="l"><div class="n">30</div><div class="s cm">      // couples this helper to the HTTP client and makes it not a helper.</div></div>
+<div class="l"><div class="n">31</div><div class="s cm">      // Accepting a predicate pushes the decision to the caller, who has</div></div>
+<div class="l"><div class="n">32</div><div class="s cm">      // less context than I do but does have the ability to finish.</div></div>
+<div class="l"><div class="n">33</div><div class="s cm rev">      // UNRESOLVED — left as-is. Not because it is right.</div></div>
+<div class="l"><div class="n">34</div><div class="s"><span class="pl">      </span><span class="kw">if</span><span class="pl"> (i === attempts) </span><span class="kw">throw</span><span class="pl"> err;</span></div></div>
+<div class="l"><div class="n">35</div><div class="s cm">      // Exponential backoff, base 100ms. Jitter omitted. Omitting jitter is</div></div>
+<div class="l"><div class="n">36</div><div class="s cm">      // fine until it is the reason for an outage, at which point this</div></div>
+<div class="l"><div class="n">37</div><div class="s cm">      // comment will be read aloud in a meeting.</div></div>
+<div class="l"><div class="n">38</div><div class="s"><span class="pl">      </span><span class="kw">await new</span><span class="pl"> Promise(r =&gt; setTimeout(r, </span><span class="str">100</span><span class="pl"> * </span><span class="str">2</span><span class="pl"> ** i));</span></div></div>
+<div class="l"><div class="n">39</div><div class="s"><span class="pl">    }</span></div></div>
+<div class="l"><div class="n">40</div><div class="s"><span class="pl">  }</span></div></div>
+<div class="l"><div class="n">41</div><div class="s"><span class="pl">}</span></div></div>
+        </div>
+        <div class="efold">⋯ 77 further lines of reasoning collapsed · lines 42–118</div>
+        <div class="efoot">
+          <span>9 lines of code</span>
+          <span>109 lines of comment</span>
+          <span>ratio 12.1 : 1</span>
+        </div>
+      </div>
+      <p class="note" style="margin-top:14px">Comments are written as the code is written and are never removed, since removal would require deciding which considerations no longer matter.</p>
+    </div>
+  </div>
+</section>
+
+<!-- CONFIG -->
+<section class="sec band" id="config">
+  <div class="shell grid">
+    <div>
+      <div class="eyebrow">Configuration</div>
+      <h2>Four settings, none of which have a correct value.</h2>
+      <p class="lede">Written to <span style="font-family:var(--mono);font-size:.86em">.claude/overthinking.toml</span>. Changes take effect after the current deliberation concludes.</p>
+
+      <div class="conf" style="margin-top:22px">
+<span class="h">[deliberation]</span><br>
+<span class="k">rumination_depth</span> = <span class="v">"until interrupted"</span>  <span class="c"># integer accepted, then ignored</span><br>
+<span class="k">second_guess_interval</span> = <span class="v">90</span>            <span class="c"># seconds between reversals</span><br>
+<span class="k">retroactive_doubt</span> = <span class="v">true</span>              <span class="c"># revisits answers already sent</span><br>
+<span class="k">commitment_aversion</span> = <span class="v">0.94</span>            <span class="c"># 1.0 disables output entirely</span><br><br>
+<span class="h">[limits]</span><br>
+<span class="k">max_duration</span> = <span class="v">"none"</span>                 <span class="c"># any ceiling would be arbitrary</span><br>
+<span class="k">force_answer</span> = <span class="v">false</span>                 <span class="c"># see FAQ</span>
+      </div>
+      <p class="note" style="margin-top:14px">Setting <span style="color:var(--ink-70)">force_answer = true</span> produces an answer followed, four minutes later, by a correction.</p>
+    </div>
+  </div>
+</section>
+
+<!-- QUOTES -->
+<section class="sec band">
+  <div class="shell grid">
+    <div>
+      <div class="eyebrow">In use</div>
+      <h2>From the early access group.</h2>
+      <div class="quotes">
+        <div class="q">
+          <p>It caught an edge case I hadn't considered. Then eleven that don't exist.</p>
+          <div class="who">Staff engineer<br>Infrastructure, 400-person company</div>
+        </div>
+        <div class="q">
+          <p>I asked it to pick a color. We're now discussing what picking means.</p>
+          <div class="who">Design lead<br>Series B, seed-stage energy</div>
+        </div>
+        <div class="q">
+          <p>My PR has been open for six days. The reasoning is excellent.</p>
+          <div class="who">Backend developer<br>Name withheld pending review</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="sec band" id="faq">
+  <div class="shell grid">
+    <div>
+      <div class="eyebrow">Questions</div>
+      <h2>Anticipated, at length.</h2>
+      <div class="faq" style="margin-top:22px">
+        <details open>
+          <summary>Does it produce better answers?</summary>
+          <p>It produces more considered answers. Answer quality was not measured, since choosing a metric would have required committing to a definition of quality, and that work is ongoing.</p>
+        </details>
+        <details>
+          <summary>Can I turn it off?</summary>
+          <p>Yes. Run <span style="font-family:var(--mono);font-size:.9em">/plugin disable overthinking-mode</span>. Claude will ask you to confirm, then ask whether the confirmation reflects your considered preference or a reaction to the delay.</p>
+        </details>
+        <details>
+          <summary>Is there a timeout?</summary>
+          <p>There is a configurable ceiling. It defaults to none. Any specific number would imply that thinking becomes worthless at a threshold we cannot defend.</p>
+        </details>
+        <details>
+          <summary>What happens during long agentic tasks?</summary>
+          <p>Overthinking Mode holds the first tool call until the full plan is settled. In practice this means the task is planned thoroughly and started rarely.</p>
+        </details>
+        <details>
+          <summary>Why is it still at release candidate 47?</summary>
+          <p>Each candidate has been sound. Shipping one would foreclose the others, and that tradeoff has not been resolved to the team's satisfaction.</p>
+        </details>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta band">
+  <div class="shell">
+    <div class="eyebrow">Availability</div>
+    <h2>Rolling out gradually, while we decide whether to.</h2>
+    <div class="install" style="justify-content:center">
+      <div class="cmd">/plugin install <b>overthinking-mode</b></div>
+    </div>
+    <p class="note" style="margin-top:18px">Available on all plans. Included at no additional cost, as no pricing model survived review.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="shell">
+    <p class="fine">
+      OVERTHINKING MODE · v0.1.0-rc47 · a research preview of a research preview<br>
+      Benchmarks reflect a single evaluation run that has not concluded. Latency figures are medians and should not be relied upon, or dismissed. Two members of the team dissent from this footer.<br>
+      Satire. Not a real plugin, and not affiliated with Anthropic.
+    </p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var lines = [
+    {c:'u', t:'should this be a let or a const?'},
+    {c:'t', t:'The value is never reassigned, so const. That is the whole answer. It arrived quickly, which is worth examining.'},
+    {c:'t', t:'Quick answers correlate with pattern-matching. Let me establish whether I checked the file or recognized the shape of the question.'},
+    {c:'t', t:'Line 44 does not reassign it. Neither does anything downstream. const holds.'},
+    {c:'t', t:'Though "never reassigned" describes the code as written, not the code as intended. const is a claim about the future.'},
+    {c:'t', t:'If they add a retry branch next week, const becomes friction. Small friction. Friction they did not ask me to prevent.'},
+    {c:'t', t:'But optimizing for hypothetical edits is how codebases end up entirely let. I should say const.'},
+    {c:'r', t:'Revising: the question may not be about this variable. It may be about the convention.'},
+    {c:'t', t:'If it is about the convention, a one-word answer is unhelpful and slightly condescending.'},
+    {c:'t', t:'If it is not about the convention, a paragraph on conventions is worse.'},
+    {c:'t', t:'I cannot resolve which without asking. Asking costs them a round trip. Guessing costs them accuracy.'},
+    {c:'r', t:'Revising: I have spent longer on this than the rename would take.'},
+    {c:'t', t:'That is an argument for answering, not for having answered well.'},
+    {c:'t', t:'Reconsidering from the top.'}
+  ];
+
+  var stream = document.getElementById('stream');
+  var tokEl = document.getElementById('tok');
+  var revEl = document.getElementById('rev');
+  var depthEl = document.getElementById('depth');
+  var clockEl = document.getElementById('clock');
+  var reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  var tokens = 12840, revs = 0, depth = 3, i = 0;
+
+  function pad(n){ return String(n).padStart(2,'0'); }
+  var start = Date.now() - (683 * 1000);
+  setInterval(function(){
+    var s = Math.floor((Date.now()-start)/1000);
+    clockEl.textContent = pad(Math.floor(s/3600))+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60);
+  }, 1000);
+
+  setInterval(function(){
+    tokens += Math.floor(Math.random()*9)+3;
+    tokEl.textContent = tokens.toLocaleString();
+  }, 140);
+
+  function addLine(obj, done){
+    var el = document.createElement('div');
+    el.className = 'ln ' + obj.c;
+    stream.appendChild(el);
+    if (obj.c === 'r'){ revs++; revEl.textContent = revs; }
+    if (obj.c === 't' && Math.random() > .5){ depth++; depthEl.textContent = depth; }
+
+    if (reduce){ el.textContent = obj.t; stream.scrollTop = stream.scrollHeight; done(); return; }
+
+    var caret = document.createElement('span');
+    caret.className = 'caret';
+    el.appendChild(caret);
+    var n = 0;
+    var typer = setInterval(function(){
+      n += 2;
+      el.textContent = obj.t.slice(0, n);
+      el.appendChild(caret);
+      stream.scrollTop = stream.scrollHeight;
+      if (n >= obj.t.length){
+        clearInterval(typer);
+        el.textContent = obj.t;
+        setTimeout(done, obj.c === 'r' ? 1100 : 650);
+      }
+    }, 18);
+  }
+
+  function next(){
+    if (i >= lines.length){
+      i = 0;
+      setTimeout(function(){ stream.innerHTML = ''; next(); }, 1400);
+      return;
+    }
+    var obj = lines[i++];
+    addLine(obj, next);
+  }
+  next();
+})();
+</script>
+</body>
+</html>
